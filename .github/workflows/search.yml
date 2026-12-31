@@ -1,0 +1,32 @@
+name: Search past days
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Start: days back (7) or a date (20/12/2026)"
+        default: "7"
+      to:
+        description: "End date (blank = today)"
+        required: false
+      words:
+        description: "Words, separated by commas (blank = your list)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Search and send results
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SEARCH_FROM: ${{ inputs.from }}
+          SEARCH_TO: ${{ inputs.to }}
+          SEARCH_WORDS: ${{ inputs.words }}
+        run: python3 search.py
