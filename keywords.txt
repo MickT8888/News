@@ -1,0 +1,42 @@
+# One keyword or phrase per line. Capitals don't matter.
+# Simple plurals are included: "tariff" also finds "tariffs".
+# A line starting with - is a phrase to ignore.
+# A line starting with # is switched off.
+
+# Commodities
+copper
+lithium
+rare earth
+uranium
+gold
+iron ore
+coal
+nickel
+critical mineral
+
+# Policy
+tariff
+Section 232
+Section 301
+
+# Vehicles
+EV
+electric vehicle
+connected vehicle
+battery
+batteries
+
+# Country
+Australia
+
+# Very common words. Remove the # to switch on.
+# China
+# steel
+# aluminum
+
+# Ignore these phrases
+- gold card
+- gold star
+- gold medal
+- golden dome
+- assault and battery
