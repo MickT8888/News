@@ -1,0 +1,25 @@
+# Supply news rules, used for the mining news sites only.
+# A story must mention one of your keywords (copper, lithium...)
+# AND match one line below, in the same sentence.
+#
+# +  means both parts are needed
+# /  means any one of these
+# *  means any ending: restrict* finds restricts, restricted, restriction
+# #  at the start switches a line off
+
+# Export limits
+ban/bans/banned/banning + export*/shipment*
+quota* + export*/shipment*/output/production/mining
+restrict*/curb*/limit/limits/cap/caps/capped/block*/prohibit*/halt*/suspend*/suspension + export*/shipment*
+export duty/export duties/export tax/export taxes/export levy/export permit*/export licence*/export license*/export control*
+lift*/extend*/delay*/postpone*/ease/eases/eased/relax* + export*
+
+# Environment and permits
+environment*/pollution/tailings/toxic/spill*/contaminat* + suspend*/suspension/halt*/shut*/clos*/stop*/ban/bans/banned/revok*/order*/crackdown/fine/fined/reject*/curb*
+permit*/licence*/license* + revok*/suspend*/cancel*/withdraw*/withdrew
+
+# Supply shocks
+force majeure
+nationalis*/nationaliz*
+halt*/suspend*/stoppage*/shutdown* + production/output/operations/mining/mine/smelter
+beneficiation + deadline/rule*/requirement*/law/policy/ban
