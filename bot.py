@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).resolve().parent
 STATE_FILE = HERE / "seen.json"
 KEYWORDS_FILE = HERE / "keywords.txt"
+SUPPLY_FILE = HERE / "supply_words.txt"
 TELEGRAM = os.environ.get("TELEGRAM_API", "https://api.telegram.org")
 TZ = ZoneInfo("Australia/Sydney")
 FAILS_BEFORE_WARNING = 6
@@ -41,10 +42,23 @@ SOURCES = [
     ("White House: Fact Sheets", "rss", "https://www.whitehouse.gov/fact-sheets/feed/"),
     ("White House: Statements", "rss", "https://www.whitehouse.gov/briefings-statements/feed/"),
     ("Federal Register: Commerce and USTR", "fr", FR),
+    ("News: Northern Miner", "rss", "https://www.northernminer.com/feed/"),
+    ("News: Mining Technology", "rss", "https://www.mining-technology.com/feed/"),
+    ("News: Mining Zimbabwe", "rss", "https://miningzimbabwe.com/feed/"),
+    ("News: Copperbelt Katanga Mining (DRC, Zambia)", "rss", "https://copperbeltkatangamining.com/feed/"),
+    ("News: Antara (Indonesia)", "rss", "https://en.antaranews.com/rss/business-investment.xml"),
 ]
+
+# News sites mention metals all day, so their stories must also match a line
+# in supply_words.txt, in the same sentence. Government sources skip this rule.
+NEWS_HOSTS = {urllib.parse.urlsplit(u).hostname.removeprefix("www.")
+              for n, _, u in SOURCES if n.startswith("News:")}
+NEWS_TEXT = 900  # read the headline and opening only, to skip "related story" links
 
 
 def fetch(url, data=None):
+    if "antaranews.com" in url and re.search(r"paged=(?!1$)", url):
+        raise urllib.error.HTTPError(url, 404, "This feed has no older pages", {}, None)
     req = urllib.request.Request(url, data=data, headers={
         "User-Agent": "Mozilla/5.0 (compatible; policy-keyword-alerts/1.0)"})
     with urllib.request.urlopen(req, timeout=40) as r:
@@ -98,8 +112,43 @@ def pattern(phrase):
     return re.compile(r"(?<!\w)" + body + r"(?:s|es)?(?!\w)", re.I)
 
 
+def load_supply():
+    """Each line is a rule: parts joined by +, options split by /, * for any ending."""
+    rules = []
+    if not SUPPLY_FILE.exists():
+        return rules
+    for line in SUPPLY_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            rules.append([
+                re.compile(r"(?<!\w)(?:" + "|".join(
+                    r"\s+".join(re.escape(p).replace(r"\*", r"\w*") for p in option.split())
+                    for option in part.split("/") if option.strip()) + r")(?!\w)", re.I)
+                for part in line.split("+") if part.strip()])
+    return rules
+
+
+def is_news(item):
+    host = (urllib.parse.urlsplit(item["link"]).hostname or "").removeprefix("www.")
+    return host in NEWS_HOSTS
+
+
+def find_news(item, words, ignore):
+    text = item["title"] + ". " + item["text"][:NEWS_TEXT]
+    for phrase in ignore:
+        text = pattern(phrase).sub(" ", text)
+    rules = load_supply()
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        hits = [w for w in words if pattern(w).search(sentence)]
+        if hits and any(all(p.search(sentence) for p in rule) for rule in rules):
+            return hits + ["supply news"], sentence[:400]
+    return [], ""
+
+
 def find_matches(item, words, ignore):
     """Return (matched keywords, snippet around the first one)."""
+    if is_news(item):
+        return find_news(item, words, ignore)
     text = item["title"] + " | " + item["text"]
     for phrase in ignore:
         text = pattern(phrase).sub(" ", text)
@@ -169,7 +218,7 @@ def main():
     state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
     first_run = not state
     seen_all, fails = state.setdefault("seen", {}), state.setdefault("fails", {})
-    report, samples = [], []
+    report, samples, added = [], [], []
     trouble = False
 
     for name, kind, url in SOURCES:
@@ -189,6 +238,8 @@ def main():
         report.append(f"OK: {name}")
 
         new_source = name not in seen_all
+        if new_source and not first_run:
+            added.append(name)
         seen = seen_all.setdefault(name, [])
         known = set(seen)
         count = 0
@@ -216,6 +267,10 @@ def main():
             sys.exit("Could not message you. Check both secrets, and that you've messaged the bot once.")
         if samples:
             send(token, chat, samples[-1])
+
+    if added:
+        send(token, chat, "Now also watching:\n\n" + "\n".join(added)
+             + "\n\nYou'll get alerts for new stories from here on.")
 
     STATE_FILE.write_text(json.dumps(state, indent=1))
     if trouble:
